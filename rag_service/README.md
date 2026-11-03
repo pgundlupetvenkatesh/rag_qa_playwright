@@ -241,14 +241,6 @@ The Groq integration lives entirely in `app/generation.py`, behind a small
 retrieval or the endpoints.
 
 ## Performance and dependencies
-
-Measured on this machine (Intel Core i7-8559U, CPU only):
-
-- **First full SQuAD ingest:** 1,204 documents became 1,473 chunks in 113 s,
-  about 13 chunks/s. Embedding dominates the time. The resulting store is 15 MB
-  on disk.
-- **Repeat ingest of the same data:** 0.3 s. Every document is reported
-  unchanged and nothing is re-embedded.
 - **Memory:** the service uses about 660 MB once the embedding model is loaded.
 - **Model:** `sentence-transformers/all-MiniLM-L6-v2`, run through ONNX Runtime
   (bundled with ChromaDB) rather than the `sentence-transformers` package. It is
@@ -262,7 +254,6 @@ Measured on this machine (Intel Core i7-8559U, CPU only):
 - **Writes are serialized** with a process-wide lock, so concurrent ingests
   cannot interleave a replacement or race a reset. Run one worker process:
   multiple uvicorn workers would each hold their own lock over the same store.
-- **ChromaDB's anonymous telemetry is disabled** in code.
 
 ## Configuration
 
