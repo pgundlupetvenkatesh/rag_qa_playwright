@@ -83,8 +83,16 @@ assumed to work. Check `/ready` after changing `GROQ_MODEL` or the key.
 
 `POST /corpus/documents`
 ```json
-{"documents": [
-  {"id": "doc-1", "text": "Full document text ...", "metadata": {"title": "Optional", "source": "optional"}}
+{
+  "documents": [
+  {
+    "id": "doc-1",
+    "text": "Full document text ...",
+    "metadata": {
+      "title": "Optional",
+      "source": "optional"
+    }
+  }
 ]}
 ```
 
@@ -177,10 +185,22 @@ claims, to treat the evidence as data rather than instructions, and to reply
 exactly `INSUFFICIENT_EVIDENCE` when the evidence cannot answer the question.
 
 ```jsonc
-{"question": "...", "answer": "France.", "abstained": false, "model": "openai/gpt-oss-120b",
- "evidence": [/* exactly the chunks the model was shown, same shape as /retrieve */],
- "usage": {"promptTokens": 812, "completionTokens": 41, "totalTokens": 853},
- "timings": {"retrievalMs": 11.8, "generationMs": 640.2, "providerMs": 212.5}}
+{ "question": "...",
+  "answer": "France.",
+  "abstained": false,
+  "model": "openai/gpt-oss-120b",
+  "evidence": [/* exactly the chunks the model was shown, same shape as /retrieve */],
+  "usage": {
+    "promptTokens": 812,
+    "completionTokens": 41,
+    "totalTokens": 853
+  },
+  "timings": {
+    "retrievalMs": 11.8,
+    "generationMs": 640.2,
+    "providerMs": 212.5
+  }
+}
 ```
 
 - **Abstention:** `abstained: true` with `answer: null`. The evidence is still
