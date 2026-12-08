@@ -19,3 +19,5 @@ datasets>=4.0.0
 pytest>=9.0.0
 # HTTP client behind FastAPI's TestClient (Starlette deprecated plain httpx).
 httpx2>=2.13.0
+# Request/response models and settings validation (v2 APIs: field_validator, model_validator).
+pydantic>=2.13.0
