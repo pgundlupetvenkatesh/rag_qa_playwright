@@ -34,7 +34,6 @@ def isolated_env(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     yield
     app.dependency_overrides.clear()
 
-
 @pytest.fixture
 def make_settings() -> Callable[..., Settings]:
     """Build Settings from explicit values only, ignoring any .env file."""
@@ -43,7 +42,6 @@ def make_settings() -> Callable[..., Settings]:
         return Settings(_env_file=None, **overrides)  # type: ignore[call-arg]
 
     return build
-
 
 class FakeEmbedder:
     """Deterministic bag-of-words hashing embedder: offline, instant, no model download.
@@ -71,7 +69,6 @@ class FakeEmbedder:
             norm = math.sqrt(sum(value * value for value in vector))
             vectors.append([value / norm for value in vector])
         return vectors
-
 
 @pytest.fixture
 def embedder() -> FakeEmbedder:
