@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any, TypeVar
 
 import chromadb
+from chromadb.api.collection_configuration import CreateCollectionConfiguration
 from chromadb.config import Settings as ChromaSettings
 
 from app.chunking import chunk_text
@@ -159,10 +160,11 @@ class Corpus:
             different embedding model; mixing vectors from two models makes
             similarity scores meaningless.
         """
+        configuration: CreateCollectionConfiguration = {"hnsw": {"space": "cosine"}}
         collection = self._client.get_or_create_collection(
             COLLECTION_NAME,
             metadata={"embeddingModel": self.embedding_model},
-            configuration={"hnsw": {"space": "cosine"}},
+            configuration=configuration,
         )
         stored = (collection.metadata or {}).get("embeddingModel")
         if stored != self.embedding_model:
