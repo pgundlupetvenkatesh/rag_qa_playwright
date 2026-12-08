@@ -118,7 +118,7 @@ def _batches(items: Sequence[_T], size: int) -> Iterator[Sequence[_T]]:
 class Corpus:
     """Persistent, chunked document store backed by one Chroma collection.
 
-    Writes are serialised with a lock, so concurrent requests cannot interleave
+    Writes are serialized with a lock, so concurrent requests cannot interleave
     a replacement or race a reset. Chroma's anonymous telemetry is disabled:
     the only outbound traffic is the one-time embedding model download.
     """
@@ -132,7 +132,7 @@ class Corpus:
         :type embedder: Embedder
         :param chunk_size: Maximum chunk length in characters.
         :type chunk_size: int
-        :param chunk_overlap: Target overlap between neighbouring chunks.
+        :param chunk_overlap: Target overlap between neighboring chunks.
         :type chunk_overlap: int
         :raises EmbeddingModelMismatchError: If the stored collection was built
             with a different embedding model.
