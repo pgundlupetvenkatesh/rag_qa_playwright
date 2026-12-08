@@ -168,7 +168,7 @@ class Corpus:
         if stored != self.embedding_model:
             raise EmbeddingModelMismatchError(
                 f"collection {COLLECTION_NAME!r} was built with {stored!r}, "
-                f"not {self.embedding_model!r}; reset the corpus to rebuild it"
+                f"not {self.embedding_model!r}; delete CHROMA_PATH and re-ingest to rebuild it"
             )
         return collection
 
