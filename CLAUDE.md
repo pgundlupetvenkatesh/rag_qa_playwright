@@ -101,7 +101,8 @@ every retrieval and grounding test into a lookup. Enforced twice: `DocumentMetad
 `<documentId>#<chunkIndex>`; each chunk stores a `fingerprint` of text + metadata + chunk params +
 embedding model. Identical re-ingest → `unchanged`, nothing re-embedded; changed → upsert new chunks
 first, then delete leftover ids, so no stale chunk survives and a document is never missing
-mid-replace. Writes run under one process-wide lock — run a single uvicorn worker. The collection
+mid-replace. Writes and searches share one process-wide lock (a long ingest blocks queries) — run a
+single uvicorn worker. The collection
 records its embedding model and refuses to open under a different one. SQuAD document ids are
 `squad-` + first 16 hex of SHA-1(passage), so the TS side can derive a golden case's expected
 document id from `context[0]` without the service reading golden data.

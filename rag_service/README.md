@@ -79,21 +79,110 @@ startup with a validation error.
 **Model availability varies by Groq account**, so the default model id is not
 assumed to work. Check `/ready` after changing `GROQ_MODEL` or the key.
 
+## How it works
+
+### Corpus, document and chunk
+
+| Term         | What it is                                                                                         | Here                                                                       |
+|--------------|----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------|
+| **Document** | One source text: an id, the text, and optional `title`/`source`.                                   | One SQuAD passage, e.g. `squad-6ec74f41bfd72db9`.                          |
+| **Chunk**    | A piece of a document, at most `CHUNK_SIZE` characters. Chunks are what get embedded and searched. | Id `"<documentId>#<index>"`, e.g. `squad-6ec74f41bfd72db9#0`.              |
+| **Corpus**   | Every document the service can search.                                                             | 1,204 documents stored as 1,473 chunks in one Chroma collection.           |
+
+Think of a library: the corpus is the library, a document is a book, and a chunk
+is a page. Search finds pages, and each page records its book (`documentId`).
+That is why retrieval checks match on `documentId`, not on text.
+
+The same document has two shapes in the code: `DocumentIn` (`app/schemas.py`)
+is the JSON shape, and `SourceDocument` (`app/corpus.py`) is a plain Python
+object. `app/main.py` converts one to the other, so `corpus.py` does not
+depend on HTTP.
+
+### Chunking
+
+The embedding model reads at most 256 tokens of a text and silently ignores the
+rest, so long passages are cut into chunks (`app/chunking.py`):
+
+- **`CHUNK_SIZE`** (1000 characters) is the most text one chunk holds; about
+  1000 characters fits 256 tokens for 99.5% of chunks.
+- **`CHUNK_OVERLAP`** (200 characters) is how much consecutive chunks share. A
+  fact that crosses a chunk boundary is still whole in one chunk if it is
+  shorter than the overlap.
+- **`start` / `stop`** are character offsets. `start` is the first non-space
+  character and moves forward chunk by chunk; `stop` is one past the last
+  non-space character and never changes. Outer whitespace is skipped, and the
+  offsets always refer to the original, untrimmed text.
+- **Word-aligned:** a chunk ends at the last whitespace before the size limit,
+  and the next one starts about `CHUNK_OVERLAP` characters earlier, moved
+  forward to the start of a word. The overlap is therefore approximate. Only a
+  single word longer than `CHUNK_SIZE` is ever cut mid-word.
+
+`chunk_text(text, chunk_size=30, chunk_overlap=10)` on
+`"  The Normans gave their name to Normandy, a region in France.  "`:
+
+```
+TextChunk(index=0, start=2,  end=32, text='The Normans gave their name to')
+TextChunk(index=1, start=25, end=54, text='name to Normandy, a region in')
+TextChunk(index=2, start=45, end=62, text='region in France.')
+```
+
+`start=2` skips the two leading spaces. Each chunk after the first repeats the
+end of the previous one (`name to`, `region in`); that repeat is the overlap.
+Chunking is deterministic, which is what lets a repeat ingest be detected.
+
+### Embeddings
+
+An embedding is a list of numbers (a vector) that places a text in a space
+where similar meanings sit close together. all-MiniLM-L6-v2 produces 384
+floats per text, e.g. `[0.0123, -0.0841, 0.0377, ...]`. In `app/embeddings.py`,
+`Vector = Sequence[float]` is only a type alias for that list; it stores
+nothing. Chroma keeps the text and metadata in `.chroma/chroma.sqlite3` and the
+vectors in a nearest-neighbour index next to it.
+
+`MiniLmOnnxEmbedder` wraps Chroma's `ONNXMiniLM_L6_V2` (held in
+`self._function`): call it with a list of strings and it returns one vector per
+string. On Apple-silicon Macs the same code works unchanged. torch is available
+there, so `sentence-transformers` could run the model instead, with the same 384
+values to within rounding, but it adds about 1 GB of dependencies for no gain.
+
+The collection records the embedding model it was built with. Vectors from two
+models are not comparable, so if the stored model differs from the configured
+one, every corpus endpoint (`/corpus`, `/retrieve`, `/query`, including
+`DELETE /corpus`) returns 503. To rebuild, stop the service, delete the
+`CHROMA_PATH` directory, and ingest again.
+
+### What an ingest does
+
+`Corpus.ingest` runs under one lock, in this order:
+
+1. Fetch the chunks already stored for every document id in the batch, with
+   their fingerprints.
+2. For each document, chunk the text and compare:
+   - nothing stored → **created**;
+   - same chunk ids and fingerprint → **unchanged**, skipped and not re-embedded;
+   - otherwise → **replaced**, and stored chunk ids the new version no longer
+     has are queued as stale.
+3. Embed all new chunk texts in one call and upsert them (insert, or overwrite
+   by id) in batches of Chroma's maximum size.
+4. Only then delete the stale chunks. If a step fails partway, the document is
+   left with extra stale chunks rather than missing.
+
 ## Ingestion
 
 `POST /corpus/documents`
 ```json
 {
   "documents": [
-  {
-    "id": "doc-1",
-    "text": "Full document text ...",
-    "metadata": {
-      "title": "Optional",
-      "source": "optional"
+    {
+      "id": "doc-1",
+      "text": "Full document text ...",
+      "metadata": {
+        "title": "Optional",
+        "source": "optional"
+      }
     }
-  }
-]}
+  ]
+}
 ```
 
 - **Validation (422):** an empty batch or more than 1,000 documents; blank or
@@ -140,7 +229,7 @@ uses only the public API.
 
 | `ALLOW_RESET` | Who can reset                                                         |
 |---------------|-----------------------------------------------------------------------|
-| unset         | Only callers connecting from a loopback address (`127.0.0.1`, `::1`). |
+| unset         | Only loopback callers (`127.0.0.0/8`, `::1`, or `localhost`).         |
 | `true`        | Anyone. For a CI container whose test runner is not on loopback.      |
 | `false`       | Nobody (403).                                                         |
 
@@ -241,6 +330,7 @@ The Groq integration lives entirely in `app/generation.py`, behind a small
 retrieval or the endpoints.
 
 ## Performance and dependencies
+
 - **Memory:** the service uses about 660 MB once the embedding model is loaded.
 - **Model:** `sentence-transformers/all-MiniLM-L6-v2`, run through ONNX Runtime
   (bundled with ChromaDB) rather than the `sentence-transformers` package. It is
@@ -251,9 +341,11 @@ retrieval or the endpoints.
 - **Requirements:** `onnxruntime<1.24` is pinned only on Intel Macs, where newer
   versions have no builds. `datasets` (which brings in pyarrow) is only needed
   by `scripts/ingest_squad.py`.
-- **Writes are serialized** with a process-wide lock, so concurrent ingests
-  cannot interleave a replacement or race a reset. Run one worker process:
-  multiple uvicorn workers would each hold their own lock over the same store.
+- **One process-wide lock** covers writes and searches, so concurrent ingests
+  cannot interleave a replacement or race a reset. The cost is that a long
+  ingest blocks `/retrieve` and `/query` until it finishes. Run one worker
+  process: multiple uvicorn workers would each hold their own lock over the
+  same store.
 
 ## Configuration
 
