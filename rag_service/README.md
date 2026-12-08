@@ -19,6 +19,29 @@ uv pip install -r requirements.txt
 cp .env.example .env        # then set GROQ_API_KEY; .env is gitignored
 ```
 
+### Already set up?
+
+Setup is one-time. In a new terminal, only `source .venv/bin/activate` is
+needed again, or call `.venv/bin/python` directly.
+
+- Re-run `uv pip install -r requirements.txt` only when `requirements.txt`
+  changes. It is harmless otherwise.
+- Don't re-run `uv venv` (it replaces `.venv`) or `cp .env.example .env` (it
+  overwrites your key).
+- The corpus persists in `CHROMA_PATH` (default `.chroma/`), so ingest once.
+
+Check what is already in place before starting anything:
+
+```bash
+# service already up?
+curl -sf localhost:8000/health && echo running   #=> {"status":"ok","embeddingModel":"all-MiniLM-L6-v2","generationModel":"openai/gpt-oss-120b"}running
+lsof -iTCP:8000 -sTCP:LISTEN                     # what holds the port, with its PID
+# documents > 0: already ingested
+curl -s localhost:8000/corpus                    #=> {"documents":1204,"chunks":1473,"embeddingModel":"all-MiniLM-L6-v2"}...
+echo $VIRTUAL_ENV                                # non-empty: a venv is active
+```
+Starting a second instance fails with "address already in use".
+
 ## Run
 
 ```bash
@@ -27,6 +50,43 @@ uvicorn app.main:app --port 8000     # alternative; --host/--port come from the 
 curl http://127.0.0.1:8000/health
 curl http://127.0.0.1:8000/ready
 ```
+
+`/health` contacts nothing and answers 200 whenever the process is up:
+
+```json
+{
+  "status": "ok",
+  "embeddingModel": "all-MiniLM-L6-v2",
+  "generationModel": "openai/gpt-oss-120b"
+}
+```
+
+`/ready` runs every check and answers 200 with `"status": "ready"` only when
+all of them pass:
+
+```json
+{
+  "status": "ready",
+  "checks": [
+    {"name": "groqApiKey", "ok": true, "detail": "configured"},
+    {"name": "groqModel", "ok": true, "detail": "model 'openai/gpt-oss-120b' is available"},
+    {"name": "chromaPath", "ok": true, "detail": "/path/to/rag_service/.chroma exists"}
+  ]
+}
+```
+
+If any check fails, it answers 503 with `"status": "not_ready"`, and the failing
+check's `detail` says why. For example, a key that Groq rejects gives:
+
+```json
+{"name": "groqModel", "ok": false, "detail": "Groq rejected GROQ_API_KEY"}
+```
+
+FastAPI serves interactive API docs while the service runs: Swagger UI at
+<http://127.0.0.1:8000/docs> (try any endpoint from the browser), ReDoc at
+`/redoc`, and the raw schema at `/openapi.json`.
+
+![Swagger UI at /docs listing the service's endpoints](docs/swagger-ui.png)
 
 ### Smoke check
 
