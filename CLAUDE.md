@@ -186,7 +186,10 @@ callers only (checked on the TCP peer address, not `API_HOST`); `true` → anyon
   x86_64 macOS wheels (last is 2.2.2). `requirements.txt` pins `onnxruntime<1.24` **only** on Intel
   macOS (newer versions have no wheels there); Linux/Docker get current releases. Don't drop the
   marker or widen the pin. `bcrypt<5.1` (a chromadb dependency) is pinned the same way: 5.1 is
-  sdist-only on Intel macOS and fails to build without a Rust toolchain.
+  sdist-only on Intel macOS and fails to build without a Rust toolchain. `tokenizers<1.0` is pinned
+  on **every** platform: 1.0 removed `Tokenizer.enable_truncation`, which chromadb 1.5.9's bundled
+  MiniLM calls, so every embed raises `AttributeError` (seen as a 500 on the first ingest in CI;
+  unit tests miss it because they use `FakeEmbedder`). Drop the pin once chromadb supports 1.x.
 - gpt-oss and qwen3 take different reasoning parameters on Groq: gpt-oss rejects `reasoning_format`
   and needs `include_reasoning: false`; `qwen/qwen3.8-27b` doesn't reason by default and gets
   none (`_reasoning_params` in `app/generation.py`). Adding another model family may need a branch

@@ -14,6 +14,9 @@ chromadb>=1.5.9
 onnxruntime<1.24; sys_platform == "darwin" and platform_machine == "x86_64"
 # bcrypt (a chromadb dependency) 5.1+ ships no Intel-Mac wheels and needs Rust to build.
 bcrypt<5.1; sys_platform == "darwin" and platform_machine == "x86_64"
+# tokenizers 1.0 removed Tokenizer.enable_truncation, which chromadb's bundled
+# MiniLM embedder (up to at least 1.5.9) calls, so every embed raises AttributeError.
+tokenizers<1.0
 # SQuAD loader for scripts/ingest_squad.py only; the service itself never imports it.
 datasets>=5.2.0
 
