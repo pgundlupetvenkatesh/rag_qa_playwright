@@ -13,6 +13,7 @@ SERVICE_ROOT = Path(__file__).resolve().parents[1]
 
 # Chroma's built-in ONNX embedding function ships only this model. It is also
 # the one that runs on Intel Macs, where current torch wheels do not exist.
+# @see - https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
 SUPPORTED_EMBEDDING_MODELS = frozenset({"all-MiniLM-L6-v2"})
 
 

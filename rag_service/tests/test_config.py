@@ -6,7 +6,6 @@ from pydantic import ValidationError
 
 from app.config import SERVICE_ROOT, Settings
 
-
 def test_defaults_apply_when_unset(make_settings: Callable[..., Settings]) -> None:
     settings = make_settings()
 
@@ -24,32 +23,25 @@ def test_environment_variables_are_read(monkeypatch: pytest.MonkeyPatch) -> None
     monkeypatch.setenv("GROQ_MODEL", "qwen/qwen3.8-27b")
     monkeypatch.setenv("TOP_K", "7")
     monkeypatch.setenv("API_PORT", "9001")
-
     settings = Settings(_env_file=None)  # type: ignore[call-arg]
-
     assert settings.groq_model == "qwen/qwen3.8-27b"
     assert settings.top_k == 7
     assert settings.api_port == 9001
 
-
 def test_blank_api_key_counts_as_unset(make_settings: Callable[..., Settings]) -> None:
     assert make_settings(groq_api_key="  ").groq_api_key is None
 
-
 def test_api_key_is_never_rendered(make_settings: Callable[..., Settings]) -> None:
     settings = make_settings(groq_api_key="secret-value")
-
     assert "secret-value" not in repr(settings)
     assert settings.groq_api_key is not None
     assert settings.groq_api_key.get_secret_value() == "secret-value"
-
 
 def test_relative_chroma_path_resolves_against_service_root(
     make_settings: Callable[..., Settings],
 ) -> None:
     assert make_settings(chroma_path="data/db").chroma_path == SERVICE_ROOT / "data" / "db"
     assert make_settings(chroma_path="/tmp/db").chroma_path == Path("/tmp/db")
-
 
 @pytest.mark.parametrize(
     ("overrides", "message"),

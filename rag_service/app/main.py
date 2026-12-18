@@ -39,15 +39,15 @@ from app.schemas import (
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+async def lifespan(appl: FastAPI) -> AsyncIterator[None]:
     """Load settings at startup so invalid configuration fails fast.
 
-    Honours a test override of :func:`get_settings`.
+    Honors a test override of :func:`get_settings`.
 
-    :param app: The application being started.
-    :type app: FastAPI
+    :param appl: The application being started.
+    :type appl: FastAPI
     """
-    app.dependency_overrides.get(get_settings, get_settings)()
+    appl.dependency_overrides.get(get_settings, get_settings)()
     yield
 
 
@@ -112,11 +112,11 @@ GeneratorDep = Annotated[Generator, Depends(get_generator)]
 
 
 @app.exception_handler(GenerationError)
-def generation_error(request: Request, error: GenerationError) -> JSONResponse:
+def generation_error(_request: Request, error: GenerationError) -> JSONResponse:
     """Render a :class:`GenerationError` as ``{"detail": {stage, code, message}}``.
 
-    :param request: The failed request.
-    :type request: Request
+    :param _request: The failed request; unused, but FastAPI passes it.
+    :type _request: Request
     :param error: The generation failure.
     :type error: GenerationError
     :returns: The error response, with ``Retry-After`` when Groq sent one.
@@ -322,7 +322,7 @@ def reset_corpus(request: Request, settings: SettingsDep, corpus: CorpusDep) -> 
     """
     if settings.allow_reset is False:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "corpus reset is disabled (ALLOW_RESET=false)")
-    client_host = request.client.host if request.client else None
+    client_host = getattr(request.client, "host", None)
     if settings.allow_reset is None and not _is_loopback(client_host):
         raise HTTPException(
             status.HTTP_403_FORBIDDEN,

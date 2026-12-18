@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any, TypeVar
 
 import chromadb
+from chromadb.api.collection_configuration import CreateCollectionConfiguration
 from chromadb.config import Settings as ChromaSettings
 
 from app.chunking import chunk_text
@@ -118,7 +119,7 @@ def _batches(items: Sequence[_T], size: int) -> Iterator[Sequence[_T]]:
 class Corpus:
     """Persistent, chunked document store backed by one Chroma collection.
 
-    Writes are serialised with a lock, so concurrent requests cannot interleave
+    Writes are serialized with a lock, so concurrent requests cannot interleave
     a replacement or race a reset. Chroma's anonymous telemetry is disabled:
     the only outbound traffic is the one-time embedding model download.
     """
@@ -132,7 +133,7 @@ class Corpus:
         :type embedder: Embedder
         :param chunk_size: Maximum chunk length in characters.
         :type chunk_size: int
-        :param chunk_overlap: Target overlap between neighbouring chunks.
+        :param chunk_overlap: Target overlap between neighboring chunks.
         :type chunk_overlap: int
         :raises EmbeddingModelMismatchError: If the stored collection was built
             with a different embedding model.
@@ -159,16 +160,17 @@ class Corpus:
             different embedding model; mixing vectors from two models makes
             similarity scores meaningless.
         """
+        configuration: CreateCollectionConfiguration = {"hnsw": {"space": "cosine"}}
         collection = self._client.get_or_create_collection(
             COLLECTION_NAME,
             metadata={"embeddingModel": self.embedding_model},
-            configuration={"hnsw": {"space": "cosine"}},
+            configuration=configuration,
         )
         stored = (collection.metadata or {}).get("embeddingModel")
         if stored != self.embedding_model:
             raise EmbeddingModelMismatchError(
                 f"collection {COLLECTION_NAME!r} was built with {stored!r}, "
-                f"not {self.embedding_model!r}; reset the corpus to rebuild it"
+                f"not {self.embedding_model!r}; delete CHROMA_PATH and re-ingest to rebuild it"
             )
         return collection
 

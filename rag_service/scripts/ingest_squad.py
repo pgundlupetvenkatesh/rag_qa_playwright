@@ -81,7 +81,7 @@ def _call(method: str, url: str, body: Any = None) -> dict[str, Any]:
     :type method: str
     :param url: Absolute URL.
     :type url: str
-    :param body: JSON-serialisable request body, or ``None``.
+    :param body: JSON-serializable request body, or ``None``.
     :type body: Any
     :returns: The decoded response body.
     :rtype: dict[str, Any]
@@ -101,6 +101,16 @@ def _call(method: str, url: str, body: Any = None) -> dict[str, Any]:
 
 
 def main() -> int:
+    """Load the SQuAD passages and post them to the service in batches.
+
+    Parses ``--url``, ``--batch-size`` and ``--reset``, optionally empties the
+    corpus through ``DELETE /corpus``, then sends :func:`build_documents` output
+    to ``POST /corpus/documents`` and prints the summed counts.
+
+    :returns: Process exit code, ``0`` on success.
+    :rtype: int
+    :raises SystemExit: When a request fails (see :func:`_call`).
+    """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--url", default="http://127.0.0.1:8000", help="service base URL")
     parser.add_argument("--batch-size", type=int, default=200, help="documents per request")

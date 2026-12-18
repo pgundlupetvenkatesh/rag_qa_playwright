@@ -40,7 +40,7 @@ def chunk_text(text: str, chunk_size: int, chunk_overlap: int) -> list[TextChunk
     :type text: str
     :param chunk_size: Maximum chunk length in characters.
     :type chunk_size: int
-    :param chunk_overlap: Target number of characters shared by neighbouring
+    :param chunk_overlap: Target number of characters shared by neighboring
         chunks.
     :type chunk_overlap: int
     :returns: Chunks in document order, indexed from zero.
